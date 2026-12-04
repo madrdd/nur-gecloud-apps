@@ -1,0 +1,54 @@
+services:
+  vaultwarden-db:
+    image: mariadb:13
+    container_name: "vaultwarden-db"
+    expose:
+      - "3306"
+    networks:
+      - default
+    restart: always
+    volumes:
+      - "./vw-db:/var/lib/mysql"
+      - "/etc/localtime:/etc/localtime:ro"
+    environment:
+      - "MYSQL_ROOT_PASSWORD=USqdnDg6FdKZ4eJzTQYEK25W"
+      - "MYSQL_PASSWORD=K9RmtZSrkgS8eVuL3n5mXXyb"
+      - "MYSQL_DATABASE=vaultwarden"
+      - "MYSQL_USER=vaultwarden"
+    healthcheck:
+      test: mariadb-admin ping -h 127.0.0.1 -u $$MYSQL_USER --password=$$MYSQL_PASSWORD
+      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 55
+
+  vaultwarden-web:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    hostname: "vaultwarden"
+    expose:
+      - "80"
+    networks:
+      - default
+      - nginx
+    depends_on:
+      vaultwarden-db:
+        condition: service_healthy
+    restart: always
+    environment:
+      - DATABASE_URL=mysql://vaultwarden:K9RmtZSrkgS8eVuL3n5mXXyb@vaultwarden-db/vaultwarden
+      - ADMIN_TOKEN=$$argon2id$$v=19$$m=65536,t=3,p=4$$bkVvVXJoa2JJT3NXTXJxMlFXUlRyQT09$$PwELIji7m+wvaCTh1JPutbCnwTog+soEec7quYQ+sto
+      - RUST_BACKTRACE=1
+      - SIGNUPS_ALLOWED=false
+      - INVITATIONS_ALLOWED=false
+      - LOG_FILE=/data/vaultwarden.log
+      - LOG_LEVEL=info
+      - EXTENDED_LOGGING=true
+    volumes:
+      - "./vw-data:/data/"
+
+networks:
+  default:
+  nginx:
+    name: nginx
+    external: true

@@ -1,0 +1,66 @@
+services:
+  ollama:
+    image: ollama/ollama:0.40.19
+    container_name: ollama
+    deploy:
+      resources:
+        limits:
+          cpus: 6
+          memory: 32g
+    memswap_limit: 32g
+    restart: unless-stopped
+    environment:
+      - OLLAMA_CONTEXT_LENGTH=8192
+      - OLLAMA_KEEP_ALIVE=1d
+    volumes:
+      - ./ollama_data:/root/.ollama
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    logging:
+      driver: journald
+    ports:
+      # Bindet Open WebUI nur lokal auf den Server (für Reverse Proxy oder SSH-Tunnel).
+      # Für direkten Zugriff im LAN/Internet "127.0.0.1:" entfernen.
+      - "127.0.0.1:3000:8080"
+    environment:
+      # Interne Verbindung zu Ollama
+      - OLLAMA_BASE_URL=http://ollama:11434
+
+      # Erzwingt Ollama als Embedding-Engine direkt beim ersten Start
+      - RAG_EMBEDDING_ENGINE=ollama
+      - RAG_EMBEDDING_MODEL=nomic-embed-text:latest
+
+      # Hugging Face direkt von Anfang an komplett blockieren
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
+
+      # Externe APIs & Telemetrie abschalten
+      - ENABLE_OPENAI_API=False
+      - ENABLE_VERSION_UPDATE_CHECK=False
+      - ENABLE_COMMUNITY_SHARING=False
+      - SCARF_NO_ANALYTICS=True
+      - DO_NOT_TRACK=True
+      - ANONYMIZED_TELEMETRY=False
+
+      # Web-Suche & Bildgenerierung deaktiviert lassen
+      - ENABLE_RAG_WEB_SEARCH=False
+      - ENABLE_IMAGE_GENERATION=False
+
+      # Geheimen Schlüssel für Sessions setzen (bitte durch eigenen Zufallswert ersetzen)
+      - WEBUI_SECRET_KEY=52d4b0c537d00e05dae0a9cd827b0723703390d2b568a7ee8463a624d0e8733e
+    volumes:
+      - ./open_webui_data:/app/backend/data
+    networks:
+      - default
+      - nginx
+
+networks:
+  default:
+  nginx:
+    name: nginx
+    external: true
