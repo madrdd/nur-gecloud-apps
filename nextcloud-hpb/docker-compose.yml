@@ -1,0 +1,30 @@
+services:
+
+  spreedbackend:
+    container_name: spreedbackend
+    image: strukturag/nextcloud-spreed-signaling:latest
+    volumes:
+      - ./config/server.conf:/config/server.conf:ro
+    restart: unless-stopped
+    depends_on:
+      - nats
+    networks:
+      - nginx
+      - hpb
+
+  nats:
+    container_name: nats
+    image: nats:2
+    command: -js -sd /data
+    networks:
+      - hpb
+    restart: unless-stopped
+    volumes:
+      - ./nats:/data
+
+networks:
+  nginx:
+    name: nginx
+    external: true
+  hpb:
+    name: hpb
