@@ -14,8 +14,7 @@ services:
        - ./config/openwebui.conf:/etc/nginx/conf.d/openwebui.conf
        - ./config/signaling.conf:/etc/nginx/conf.d/signaling.conf
        - ./config/vaultwarden.conf:/etc/nginx/conf.d/vaultwarden.conf
-       - /etc/letsencrypt/live/nur-gecloud.de-0001/fullchain.pem:/config/ssl/fullchain.pem
-       - /etc/letsencrypt/live/nur-gecloud.de-0001/privkey.pem:/config/ssl/privkey.pem
+       - /etc/letsencrypt:/etc/letsencrypt:ro
        - ./logs/nginx:/var/log/nginx
        - ./schleifchen-app/index.html:/usr/share/nginx/html/schleifchen.html:ro
        - /var/www/letsencrypt:/var/www/letsencrypt:ro

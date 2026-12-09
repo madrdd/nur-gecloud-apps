@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Spielrunden-Generator</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  .burger-btn {
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  .burger-btn:hover { background: #f3f4f6; }
+  .menu {
+    display: none;
+    position: absolute;
+    top: 56px;
+    right: 24px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    min-width: 200px;
+    padding: 6px;
+    z-index: 10;
+  }
+  .menu.open { display: block; }
+  .menu .secondary { margin-top: 0; }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .card h2 { margin-top: 0; font-size: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    margin-bottom: 14px;
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-dark); }
+  button.secondary {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+    margin-top: 8px;
+  }
+  button.secondary:hover { background: #f3f4f6; }
+  .error {
+    color: #b91c1c;
+    font-size: 13px;
+    margin-top: 8px;
+    display: none;
+  }
+  .round-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .round-head h2 { margin: 0; }
+  .badge {
+    background: #eef2ff;
+    color: var(--accent-dark);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .field {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .field-title {
+    background: #f9fafb;
+    padding: 8px 12px;
+    font-weight: 600;
+    font-size: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .team {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+  }
+  .team + .team { border-top: 1px dashed var(--border); }
+  .team .vs {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    background: #e0e7ff;
+    color: #3730a3;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+  .bye {
+    margin-top: 16px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .bye .chip { background: #f3f4f6; color: var(--muted); }
+  .round-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-top: 16px;
+  }
+  .round-item:first-child { margin-top: 0; }
+  .round-item.current {
+    border: 2px solid var(--accent);
+    background: #eff6ff;
+  }
+  .round-item.past { background: #fafafa; }
+  .round-item.past .field-title { background: #f3f4f6; color: var(--muted); }
+  .round-item.past .chip { background: #e5e7eb; color: var(--muted); }
+  .round-item-title {
+    font-size: 14px;
+    margin: 0 0 10px;
+  }
+  .round-item-title .tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--accent);
+    border-radius: 999px;
+    padding: 2px 8px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  th { color: var(--muted); font-weight: 600; }
+  .empty {
+    color: var(--muted);
+    text-align: center;
+    padding: 40px 0;
+  }
+  .team-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .team-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #e0e7ff;
+    color: #3730a3;
+    border-radius: 6px;
+    padding: 3px 4px 3px 8px;
+    font-size: 13px;
+  }
+  .del-btn {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 50%;
+    background: #c7d2fe;
+    color: #3730a3;
+    font-size: 13px;
+    line-height: 1;
+    font-weight: 700;
+  }
+  .del-btn:hover { background: #b91c1c; color: #fff; }
+  .hint { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+  .input-wrap { position: relative; }
+  .input-wrap input { padding-right: 38px; }
+  .input-wrap .edit-btn {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--muted);
+  }
+  .input-wrap .edit-btn:hover { background: #f3f4f6; color: var(--accent-dark); }
+  input[disabled] { background: #f9fafb; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Spielrunden-Generator</h1>
+  <button type="button" class="burger-btn" id="burgerBtn" title="Menü" aria-label="Menü">
+    <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M1 3h14v2H1V3zm0 4h14v2H1V7zm0 4h14v2H1v-2z"/></svg>
+  </button>
+  <div class="menu" id="menu">
+    <button id="reset" class="secondary">Zurücksetzen</button>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>Einstellungen</h2>
+    <label for="numTeams">Anzahl der 2er-Teams</label>
+    <div class="input-wrap">
+      <input type="number" id="numTeams" min="0" value="12" disabled>
+      <button type="button" class="edit-btn" id="editTeams" title="Anzahl bearbeiten">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M11.3 1.7a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-8.5 8.5-2.6.7a.5.5 0 0 1-.6-.6l.7-2.6 8.5-8.5zm-1 2.4 1.6 1.6 1.2-1.2-1.6-1.6-1.2 1.2z"/></svg>
+      </button>
+    </div>
+    <div class="team-list" id="teamList"></div>
+    <button id="addTeam" class="secondary" style="margin-top:0">+ Team hinzufügen</button>
+    <p class="hint">Teams einzeln löschen: × klicken. Anzahl-Feld ändert die Anzahl in einem Schritt.</p>
+    <label for="numFields">Anzahl der Spielfelder</label>
+    <div class="input-wrap">
+      <input type="number" id="numFields" min="1" value="2" disabled>
+      <button type="button" class="edit-btn" id="editFields" title="Anzahl bearbeiten">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M11.3 1.7a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-8.5 8.5-2.6.7a.5.5 0 0 1-.6-.6l.7-2.6 8.5-8.5zm-1 2.4 1.6 1.6 1.2-1.2-1.6-1.6-1.2 1.2z"/></svg>
+      </button>
+    </div>
+    <button id="nextRound">Nächste Runde</button>
+    <div class="error" id="error"></div>
+    <h2 style="margin-top:24px">Statistik</h2>
+    <div id="stats"><div class="empty">Noch keine Runden gespielt.</div></div>
+  </section>
+  <section class="card">
+    <div class="round-head">
+      <h2 id="roundTitle">Noch keine Runde</h2>
+      <span class="badge" id="roundBadge" style="display:none"></span>
+    </div>
+    <div id="roundContent"><div class="empty">Klicke auf „Nächste Runde“, um zu starten.</div></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var PAIRS_PER_TEAM = 3;
+  var HISTORY_DEPTH = 5;      // Runden, in denen Wiederholungen vermieden werden
+  var CANDIDATES = 300;       // Zufallskandidaten pro Runde, bester gewinnt
+
+  var numTeamsInput = document.getElementById("numTeams");
+  var numFieldsInput = document.getElementById("numFields");
+  var nextBtn = document.getElementById("nextRound");
+  var resetBtn = document.getElementById("reset");
+  var addTeamBtn = document.getElementById("addTeam");
+  var errorBox = document.getElementById("error");
+  var roundTitle = document.getElementById("roundTitle");
+  var roundBadge = document.getElementById("roundBadge");
+  var roundContent = document.getElementById("roundContent");
+  var statsBox = document.getElementById("stats");
+  var teamListBox = document.getElementById("teamList");
+  var burgerBtn = document.getElementById("burgerBtn");
+  var menu = document.getElementById("menu");
+
+  var roundCount = 0;
+  var playCount = {};        // Team-Nr -> gespielte Runden
+  var rounds = [];           // alle Runden: [{fields: [{teams: [[..],[..]]}], bye: [..]}]
+  var teamIds = [];          // vorhandene 2er-Teams
+  var nextTeamId = 1;        // nächste freie Team-Nummer
+
+  var COOKIE_NAME = "spielrunden_state";
+  var COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 Tage
+
+  function saveState() {
+    var state = {
+      teamIds: teamIds,
+      nextTeamId: nextTeamId,
+      playCount: playCount,
+      roundCount: roundCount,
+      rounds: rounds.slice(-100), // Cookie-Limit: nur die letzten 100 Runden persistieren
+      numFields: numFieldsInput.value
+    };
+    document.cookie = COOKIE_NAME + "=" + encodeURIComponent(JSON.stringify(state)) +
+      ";path=/;max-age=" + COOKIE_MAX_AGE + ";SameSite=Lax";
+  }
+
+  // Cookie-Inhalt vor der Verwendung validieren: nur Ganzzahlen und saubere Strukturen,
+  // damit nichts Unerwartetes in innerHTML landen kann.
+  function sanitizeState(s) {
+    if (!s || typeof s !== "object") return null;
+    var clean = {};
+    clean.teamIds = Array.isArray(s.teamIds)
+      ? s.teamIds.filter(function (x) { return Number.isInteger(x) && x > 0; })
+      : [];
+    clean.nextTeamId = Number.isInteger(s.nextTeamId) && s.nextTeamId > 0 ? s.nextTeamId : 1;
+    clean.playCount = {};
+    if (s.playCount && typeof s.playCount === "object") {
+      Object.keys(s.playCount).forEach(function (k) {
+        var id = Number(k);
+        if (Number.isInteger(id) && id > 0 && Number.isInteger(s.playCount[k]) && s.playCount[k] >= 0) {
+          clean.playCount[id] = s.playCount[k];
+        }
+      });
+    }
+    clean.roundCount = Number.isInteger(s.roundCount) && s.roundCount >= 0 ? s.roundCount : 0;
+    var raw = Array.isArray(s.rounds) ? s.rounds
+      : (Array.isArray(s.history) ? s.history.map(function (f) { return { fields: f, bye: [] }; }) : []);
+    clean.rounds = [];
+    raw.forEach(function (r) {
+      if (!r || !Array.isArray(r.fields)) return;
+      var fields = [];
+      r.fields.forEach(function (f) {
+        if (!f || !Array.isArray(f.teams) || !Array.isArray(f.teams[0]) || !Array.isArray(f.teams[1])) return;
+        var ids = f.teams[0].concat(f.teams[1]);
+        if (!ids.every(function (x) { return Number.isInteger(x) && x > 0; })) return;
+        fields.push({ teams: [f.teams[0], f.teams[1]] });
+      });
+      if (!fields.length) return;
+      var bye = Array.isArray(r.bye) ? r.bye.filter(function (x) { return Number.isInteger(x) && x > 0; }) : [];
+      clean.rounds.push({ fields: fields, bye: bye });
+    });
+    clean.numFields = typeof s.numFields === "string" && /^\d+$/.test(s.numFields) ? s.numFields : "";
+    return clean;
+  }
+
+  function loadState() {
+    var match = document.cookie.match(new RegExp("(?:^|; )" + COOKIE_NAME + "=([^;]*)"));
+    if (!match) return null;
+    try { return sanitizeState(JSON.parse(decodeURIComponent(match[1]))); } catch (e) { return null; }
+  }
+
+  function clearStateCookie() {
+    document.cookie = COOKIE_NAME + "=;path=/;max-age=0;SameSite=Lax";
+  }
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // Schlüssel für ein Team (paarweise Co-Occurrence)
+  function teamKey(team) {
+    return team.slice().sort(function (a, b) { return a - b; }).join("-");
+  }
+
+  // Zählt, wie oft Paare aus `candidate` in den letzten HISTORY_DEPTH Runden
+  // im selben Team oder auf demselben Feld waren.
+  function repetitionScore(candidate) {
+    var recent = rounds.slice(-HISTORY_DEPTH).map(function (r) { return r.fields; });
+    var score = 0;
+    var pairInTeam = {};   // "min-max" -> true, wenn in letzter Runde im selben Team
+    var pairOnField = {};  // "min-max" -> true, wenn in letzter Runde auf gleichem Feld
+    recent.forEach(function (round) {
+      round.forEach(function (field) {
+        var all = field.teams[0].concat(field.teams[1]);
+        for (var i = 0; i < all.length; i++) {
+          for (var j = i + 1; j < all.length; j++) {
+            var key = Math.min(all[i], all[j]) + "-" + Math.max(all[i], all[j]);
+            pairOnField[key] = true;
+            if (field.teams[0].indexOf(all[i]) !== -1 && field.teams[0].indexOf(all[j]) !== -1) {
+              pairInTeam[key] = true;
+            }
+          }
+        }
+      });
+    });
+    candidate.forEach(function (field) {
+      var all = field.teams[0].concat(field.teams[1]);
+      for (var i = 0; i < all.length; i++) {
+        for (var j = i + 1; j < all.length; j++) {
+          var key = Math.min(all[i], all[j]) + "-" + Math.max(all[i], all[j]);
+          if (pairInTeam[key]) score += 5;      // gleiches Team nochmal: stark gewichten
+          else if (pairOnField[key]) score += 1; // gleiches Feld: leicht gewichten
+        }
+      }
+    });
+    return score;
+  }
+
+  function generateRound(fieldsWanted) {
+    var n = teamIds.length;
+    var fields = Math.min(fieldsWanted, Math.floor(n / (2 * PAIRS_PER_TEAM)));
+    if (fields < 1) return null;
+
+    // Wer pausiert? Die Teams, die bisher am häufigsten gespielt haben,
+    // damit alle gleich oft dran sind. Deshalb aufsteigend sortieren:
+    // die am wenigsten gespielten Teams kommen auf die Felder.
+    var all = teamIds.slice();
+    all.sort(function (a, b) {
+      var diff = (playCount[a] || 0) - (playCount[b] || 0);
+      return diff !== 0 ? diff : Math.random() - 0.5;
+    });
+    var active = all.slice(0, fields * 2 * PAIRS_PER_TEAM);
+    var bye = all.slice(active.length);
+
+    var best = null, bestScore = Infinity;
+    for (var c = 0; c < CANDIDATES; c++) {
+      var shuffled = shuffle(active);
+      var candidate = [];
+      for (var f = 0; f < fields; f++) {
+        var chunk = shuffled.slice(f * 6, f * 6 + 6);
+        candidate.push({ teams: [chunk.slice(0, 3), chunk.slice(3, 6)] });
+      }
+      var s = repetitionScore(candidate);
+      if (s < bestScore) { bestScore = s; best = candidate; }
+      if (s === 0) break;
+    }
+    return { fields: best, bye: bye };
+  }
+
+  function chip(nr) { return '<span class="chip">Team ' + nr + "</span>"; }
+
+  function roundHtml(round) {
+    var html = '<div class="fields">';
+    round.fields.forEach(function (field, idx) {
+      html += '<div class="field"><div class="field-title">Spielfeld ' + (idx + 1) + '</div>';
+      html += '<div class="team"><div class="chips">' + field.teams[0].map(chip).join("") + '</div><span class="vs">A</span></div>';
+      html += '<div class="team"><div class="chips">' + field.teams[1].map(chip).join("") + '</div><span class="vs">B</span></div>';
+      html += "</div>";
+    });
+    html += "</div>";
+    if (round.bye.length > 0) {
+      html += '<div class="bye">Pause: <div class="chips" style="margin-top:6px">' + round.bye.map(chip).join("") + "</div></div>";
+    }
+    return html;
+  }
+
+  // alle bisherigen Runden anzeigen, neueste ganz oben
+  function renderRounds() {
+    if (rounds.length === 0) {
+      roundTitle.textContent = "Noch keine Runde";
+      roundBadge.style.display = "none";
+      roundContent.innerHTML = '<div class="empty">Klicke auf „Nächste Runde“, um zu starten.</div>';
+      return;
+    }
+    var latest = rounds[rounds.length - 1];
+    roundTitle.textContent = "Runde " + rounds.length;
+    roundBadge.style.display = "inline-block";
+    roundBadge.textContent = latest.fields.length + " Felder";
+    var html = "";
+    for (var i = rounds.length - 1; i >= 0; i--) {
+      var isCurrent = i === rounds.length - 1;
+      html += '<div class="round-item ' + (isCurrent ? "current" : "past") + '">';
+      html += '<h3 class="round-item-title">Runde ' + (i + 1) + (isCurrent ? '<span class="tag">aktuell</span>' : "") + "</h3>";
+      html += roundHtml(rounds[i]);
+      html += "</div>";
+    }
+    roundContent.innerHTML = html;
+  }
+
+  function renderStats() {
+    if (roundCount === 0) {
+      statsBox.innerHTML = '<div class="empty">Noch keine Runden gespielt.</div>';
+      return;
+    }
+    var html = "<table><tr><th>2er-Team</th><th>Runden</th><th>Pausen</th></tr>";
+    teamIds.forEach(function (id) {
+      var played = playCount[id] || 0;
+      html += "<tr><td>Team " + id + "</td><td>" + played + "</td><td>" + (roundCount - played) + "</td></tr>";
+    });
+    statsBox.innerHTML = html + "</table>";
+  }
+
+  function renderTeamList() {
+    teamListBox.innerHTML = "";
+    teamIds.forEach(function (id) {
+      var item = document.createElement("span");
+      item.className = "team-item";
+      item.textContent = "Team " + id + " ";
+      var del = document.createElement("button");
+      del.className = "del-btn";
+      del.textContent = "×";
+      del.title = "Team " + id + " löschen";
+      del.addEventListener("click", function () { deleteTeam(id); });
+      item.appendChild(del);
+      teamListBox.appendChild(item);
+    });
+  }
+
+  function deleteTeam(id) {
+    teamIds = teamIds.filter(function (t) { return t !== id; });
+    delete playCount[id];
+    numTeamsInput.value = teamIds.length;
+    renderTeamList();
+    renderStats();
+    saveState();
+  }
+
+  function setTeamCount(n) {
+    if (!Number.isInteger(n) || n < 0) n = 0;
+    while (teamIds.length < n) {
+      var id = nextTeamId++;
+      teamIds.push(id);
+      // neue Teams starten mit 2 Pausen (Zähler entsprechend zurücksetzen)
+      playCount[id] = Math.max(0, roundCount - 2);
+    }
+    teamIds = teamIds.slice(0, n); // überschüssige (zuletzt hinzugefügte) entfernen
+    renderTeamList();
+    renderStats();
+    saveState();
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = msg ? "block" : "none";
+  }
+
+  // Felder sind erst nach Klick auf das Stift-Icon bearbeitbar;
+  // disabled = nicht fokussierbar, bis das Icon klickt
+  function makeEditableOnIcon(input, iconBtn) {
+    iconBtn.addEventListener("click", function () {
+      input.removeAttribute("disabled");
+      input.focus();
+    });
+    input.addEventListener("blur", function () {
+      input.setAttribute("disabled", "");
+    });
+  }
+  makeEditableOnIcon(numTeamsInput, document.getElementById("editTeams"));
+  makeEditableOnIcon(numFieldsInput, document.getElementById("editFields"));
+
+  numTeamsInput.addEventListener("change", function () {
+    setTeamCount(parseInt(numTeamsInput.value, 10));
+  });
+
+  // Burger-Menü: auf/zu klappen, schließt bei Klick außerhalb
+  burgerBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    menu.classList.toggle("open");
+  });
+  document.addEventListener("click", function (e) {
+    if (!menu.contains(e.target)) menu.classList.remove("open");
+  });
+  resetBtn.addEventListener("click", function () {
+    menu.classList.remove("open");
+  });
+
+  addTeamBtn.addEventListener("click", function () {
+    numTeamsInput.value = teamIds.length + 1;
+    setTeamCount(teamIds.length + 1);
+  });
+
+  nextBtn.addEventListener("click", function () {
+    var n = teamIds.length;
+    var f = parseInt(numFieldsInput.value, 10);
+    if (n < 6) { showError("Mindestens 6 2er-Teams nötig (2 × 3 pro Feld)."); return; }
+    if (!Number.isInteger(f) || f < 1) { showError("Mindestens 1 Spielfeld nötig."); return; }
+    showError("");
+    var round = generateRound(f);
+    if (!round) { showError("Nicht genug Teams für ein komplettes Feld."); return; }
+    roundCount++;
+    round.fields.forEach(function (field) {
+      field.teams.forEach(function (team) {
+        team.forEach(function (t) { playCount[t] = (playCount[t] || 0) + 1; });
+      });
+    });
+    rounds.push(round);
+    renderRounds();
+    renderStats();
+    saveState();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (!window.confirm("Wirklich alles zurücksetzen? Runden, Statistik, Teams und Spielfelder gehen verloren.")) return;
+    // wirklich alles zurücksetzen: Verlauf, Statistik, Teams, Felder, Cookie
+    roundCount = 0;
+    playCount = {};
+    rounds = [];
+    clearStateCookie();
+    numFieldsInput.value = 2;
+    numTeamsInput.value = 12;
+    teamIds = [];
+    nextTeamId = 1;
+    setTeamCount(12); // teamIds neu aufbauen (1..12), rendert Liste + Statistik
+    renderRounds();
+    showError("");
+    saveState();
+  });
+
+  // Gespeicherten Zustand aus dem Cookie laden, sonst mit Standardwert starten
+  var saved = loadState();
+  if (saved) {
+    teamIds = Array.isArray(saved.teamIds) ? saved.teamIds : [];
+    nextTeamId = Number.isInteger(saved.nextTeamId) ? saved.nextTeamId : 1;
+    playCount = saved.playCount || {};
+    roundCount = saved.roundCount || 0;
+    if (Array.isArray(saved.rounds)) rounds = saved.rounds; // inkl. Migration alter Cookies via sanitizeState
+    if (saved.numFields) numFieldsInput.value = saved.numFields;
+    numTeamsInput.value = teamIds.length;
+    renderTeamList();
+    renderStats();
+    renderRounds();
+  } else {
+    setTeamCount(parseInt(numTeamsInput.value, 10) || 0);
+  }
+})();
+</script>
+</body>
+</html>
